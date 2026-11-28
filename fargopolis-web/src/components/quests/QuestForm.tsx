@@ -47,7 +47,7 @@ export const QuestForm: FC<QuestFormProps> = ({ isOpen, onClose, quest, updateQu
     };
 
     return (
-        <SimpleDialog title={isEdit ? "Update Quest" : "Add Quest"} isOpen={isOpen} onClose={closeForm}>
+        <SimpleDialog title={isEdit ? "Edit task" : "New task"} isOpen={isOpen} onClose={closeForm}>
             <BasicForm onSubmit={onSubmit} errorMessage={errorMessage} defaultValues={quest} isClerkForm>
                 <Grid templateColumns="repeat(12, 1fr)" gap={4} mb={2}>
                     <GridItem colSpan={{ base: 12, sm: 6 }}>
@@ -55,9 +55,9 @@ export const QuestForm: FC<QuestFormProps> = ({ isOpen, onClose, quest, updateQu
                     </GridItem>
                     <GridItem colSpan={{ base: 12, sm: 6 }}>
                         <NumberInput
-                            label="Point Value"
+                            label="Stones"
                             fieldName="pointValue"
-                            requiredMessage="Point value is required"
+                            requiredMessage="Stones are required"
                             min={1}
                         />
                     </GridItem>

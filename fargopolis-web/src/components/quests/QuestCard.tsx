@@ -2,31 +2,47 @@ import { getErrorMessage } from "@/helpers/Errors";
 import RequestManager from "@/helpers/RequestManager";
 import Quest from "@/models/Quest";
 import { useAuth } from "@clerk/react";
-import { Text } from "@chakra-ui/react";
-import { type FC, useState } from "react";
-import { ModelCard } from "../ui/ModelCard";
+import { Box, Flex, Text } from "@chakra-ui/react";
+import { type FC, useEffect, useState } from "react";
 import { ErrorMessage } from "../ui/ErrorMessage";
+import { StoneIcon } from "./cairn/StoneIcon";
+import { QuestTileButton, TileEditMarker } from "./QuestTile";
 
 interface QuestCardProps {
     quest: Quest;
     /** Called after a tap successfully records a completion (lets the page re-fetch balance/history). */
     onComplete: () => void;
     onEdit?: () => void;
+    /** In edit mode a tap opens the edit form instead of logging the task. */
+    isEditing?: boolean;
+    /** How many times this task was logged today; any count tints the tile and shows a check. */
+    completedToday?: number;
 }
 
-export const QuestCard: FC<QuestCardProps> = ({ quest, onComplete, onEdit }) => {
+const LOGGED_FLASH_MS = 900;
+
+/** Compact tap-to-log tile for one task on the Gather tab. */
+export const QuestCard: FC<QuestCardProps> = ({ quest, onComplete, onEdit, isEditing = false, completedToday = 0 }) => {
     const { getToken } = useAuth();
     const [isCompleting, setIsCompleting] = useState(false);
+    const [justLogged, setJustLogged] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string>();
 
+    useEffect(() => {
+        if (!justLogged) return;
+        const timer = setTimeout(() => setJustLogged(false), LOGGED_FLASH_MS);
+        return () => clearTimeout(timer);
+    }, [justLogged]);
+
     const handleComplete = async () => {
-        if (!quest.active) {
+        if (!quest.active || isCompleting) {
             return;
         }
         setErrorMessage(undefined);
         setIsCompleting(true);
         try {
             await RequestManager.post("/completeQuest", { questId: quest.questId }, getToken);
+            setJustLogged(true);
             onComplete();
         } catch (error: unknown) {
             setErrorMessage(getErrorMessage(error));
@@ -35,45 +51,61 @@ export const QuestCard: FC<QuestCardProps> = ({ quest, onComplete, onEdit }) => 
         }
     };
 
+    const handleClick = () => {
+        if (isEditing) {
+            onEdit?.();
+        } else {
+            void handleComplete();
+        }
+    };
+
+    const isDisabled = !isEditing && !quest.active;
+    const doneToday = completedToday > 0 && !isEditing;
+    const todayLabel = completedToday === 1 ? "Done today" : `Done ${completedToday} times today`;
+
     return (
-        <ModelCard
-            gap={{ base: "1", md: "1.5" }}
-            p={{ base: "2", md: "3" }}
-            onClick={quest.active ? handleComplete : undefined}
-            opacity={isCompleting ? 0.6 : quest.active ? 1 : 0.6}
-        >
-            <Text
-                as="h3"
-                m="0"
-                textStyle="display-title"
-                fontSize={{ base: "xs", md: "sm" }}
-                color="fg"
-                style={{ fontVariationSettings: '"opsz" 18, "SOFT" 50' }}
+        <Box display="flex" flexDir="column">
+            <QuestTileButton
+                type="button"
+                flex="1"
+                onClick={handleClick}
+                aria-disabled={isDisabled || undefined}
+                aria-busy={isCompleting || undefined}
+                aria-label={isEditing ? `Edit ${quest.name}` : undefined}
+                kind="task"
+                tone={justLogged ? "justLogged" : doneToday ? "doneToday" : "plain"}
+                editing={isEditing}
+                tappable={!isDisabled}
+                dimmed={isCompleting || !quest.active}
             >
-                {quest.name}
-            </Text>
-            <Text textStyle="label" color="brand">
-                +{quest.pointValue} pts
-            </Text>
-            {!quest.active && (
-                <Text textStyle="label" color="fg.muted">
-                    Archived
-                </Text>
+                <Flex w="full" justify="space-between" align="flex-start" gap="1.5">
+                    <Text as="span" fontSize={{ base: "14px", md: "xs" }} lineHeight="1.25" color="fg" pr={isEditing ? "5" : "0"}>
+                        {quest.name}
+                    </Text>
+                    {doneToday && (
+                        <Text as="span" fontSize="12px" color="brand" whiteSpace="nowrap" aria-label={todayLabel}>
+                            ✓{completedToday > 1 ? ` ${completedToday}×` : ""}
+                        </Text>
+                    )}
+                </Flex>
+                <Flex align="center" gap="1.5">
+                    <StoneIcon value={quest.pointValue} />
+                    <Text as="span" fontFamily="mono" fontSize="12px" lineHeight="1" color={isEditing ? "fg.subtle" : "brand"}>
+                        +{quest.pointValue}
+                    </Text>
+                    {!quest.active && (
+                        <Text as="span" textStyle="label" fontSize="10px" lineHeight="1" color="fg.muted" ml="1.5">
+                            Archived
+                        </Text>
+                    )}
+                </Flex>
+                {isEditing && <TileEditMarker />}
+            </QuestTileButton>
+            {errorMessage !== undefined && (
+                <Box mt="1">
+                    <ErrorMessage errorMessage={errorMessage} />
+                </Box>
             )}
-            <ErrorMessage errorMessage={errorMessage} />
-            {onEdit && (
-                <Text
-                    fontSize={{ base: "2xs", md: "xs" }}
-                    color="fg.muted"
-                    textDecoration="underline"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onEdit();
-                    }}
-                >
-                    Edit
-                </Text>
-            )}
-        </ModelCard>
+        </Box>
     );
 };

@@ -57,8 +57,8 @@ vi.mock("@/helpers/RequestManager", () => ({
                         type: "COMPLETION",
                         pointsDelta: 5,
                         occurredAt: "2024-01-01T00:00:00Z",
-                        questId: "q1",
-                        questName: "Wash dishes",
+                        questId: "q9",
+                        questName: "Swept porch",
                     },
                 ]);
             }
@@ -88,9 +88,30 @@ describe("QuestsPage", () => {
 
         expect(await screen.findByText("Wash dishes")).toBeInTheDocument();
         await waitFor(() => expect(screen.getByText("Snack")).toBeInTheDocument());
-        expect(screen.getByText("5")).toBeInTheDocument();
-        // History entry now self-describes with the denormalized quest name, not generic text.
-        expect(await screen.findByText("Completed Wash dishes")).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByTestId("stone-balance")).toHaveTextContent("5"));
+        // History entry self-describes with the denormalized quest name.
+        expect(await screen.findByText("Swept porch")).toBeInTheDocument();
+        expect(screen.getByText("New task")).toBeInTheDocument();
+        expect(screen.getByText("New reward")).toBeInTheDocument();
+    });
+});
+
+describe("QuestsPage edit mode", () => {
+    it("hides Show archived until edit mode, and Done leaves edit mode", async () => {
+        renderWithProviders(
+            <MemoryRouter>
+                <QuestsPage />
+            </MemoryRouter>,
+        );
+        await screen.findByText("Wash dishes");
+        expect(screen.queryByLabelText("Show archived")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Edit tasks and rewards" }));
+        expect(screen.getByLabelText("Show archived")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Edit Wash dishes" })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Done editing" }));
+        expect(screen.queryByLabelText("Show archived")).not.toBeInTheDocument();
     });
 });
 
@@ -103,7 +124,7 @@ describe("QuestsPage on mobile", () => {
         isMobileRef.current = false;
     });
 
-    it("shows Quests/Rewards/History tabs, defaulting to the Quests tab", async () => {
+    it("shows Gather/Stack/History tabs, defaulting to the Gather tab", async () => {
         renderWithProviders(
             <MemoryRouter>
                 <QuestsPage />
@@ -111,13 +132,13 @@ describe("QuestsPage on mobile", () => {
         );
 
         expect(await screen.findByText("Wash dishes")).toBeInTheDocument();
-        expect(screen.getByRole("tab", { name: "Quests" })).toBeInTheDocument();
-        expect(screen.getByRole("tab", { name: "Rewards" })).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: "Gather" })).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: "Stack" })).toBeInTheDocument();
         expect(screen.getByRole("tab", { name: "History" })).toBeInTheDocument();
 
-        // Default activeSection is "quests": the reward card and history content aren't rendered.
+        // Default section is Gather: the reward card and history content aren't rendered.
         expect(screen.queryByText("Snack")).not.toBeInTheDocument();
-        expect(screen.queryByText("Completed Wash dishes")).not.toBeInTheDocument();
+        expect(screen.queryByText("Swept porch")).not.toBeInTheDocument();
     });
 
     it("switches to the History tab and shows the denormalized history entry", async () => {
@@ -136,13 +157,13 @@ describe("QuestsPage on mobile", () => {
         const user = userEvent.setup();
         await user.click(historyTab);
 
-        if (screen.queryByText("Completed Wash dishes") === null) {
+        if (screen.queryByText("Swept porch") === null) {
             fireEvent.pointerDown(historyTab);
             fireEvent.pointerUp(historyTab);
             fireEvent.click(historyTab);
         }
 
-        await waitFor(() => expect(screen.getByText("Completed Wash dishes")).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText("Swept porch")).toBeInTheDocument());
         expect(screen.queryByText("Snack")).not.toBeInTheDocument();
     });
 });
@@ -184,7 +205,9 @@ function renderPage() {
     return { ...result, rerenderPage: () => result.rerender(tree()) };
 }
 
+/** Show archived lives inside edit mode, so enter it first. */
 function toggleShowArchived() {
+    fireEvent.click(screen.getByRole("button", { name: "Edit tasks and rewards" }));
     fireEvent.click(screen.getByLabelText("Show archived"));
 }
 
@@ -215,7 +238,7 @@ describe("QuestsPage quest persistence and sorting", () => {
         renderPage();
 
         expect(await screen.findByText("Persisted chore")).toBeInTheDocument();
-        expect(screen.getByText("Add Quest")).toBeInTheDocument();
+        expect(screen.getByText("New task")).toBeInTheDocument();
         await waitFor(() => expect(entry.calls).toBeGreaterThan(0));
 
         await resolvePending("/quests", washDishes);
@@ -234,7 +257,7 @@ describe("QuestsPage quest persistence and sorting", () => {
 
         await waitFor(() => expect(entry.calls).toBeGreaterThan(0));
         expect(screen.queryByText("Other user chore")).not.toBeInTheDocument();
-        expect(screen.queryByText("Add Quest")).not.toBeInTheDocument();
+        expect(screen.queryByText("New task")).not.toBeInTheDocument();
 
         await resolvePending("/quests", washDishes);
 
@@ -266,7 +289,7 @@ describe("QuestsPage quest persistence and sorting", () => {
 
         await waitFor(() => expect(entry.calls).toBeGreaterThan(0));
         expect(screen.queryByText("Wash dishes")).not.toBeInTheDocument();
-        expect(screen.queryByText("Add Quest")).not.toBeInTheDocument();
+        expect(screen.queryByText("New task")).not.toBeInTheDocument();
     });
 
     it("hides quests after sign-out while mounted", async () => {
@@ -289,7 +312,7 @@ describe("QuestsPage quest persistence and sorting", () => {
 
         renderPage();
 
-        expect(await screen.findByText("Add Quest")).toBeInTheDocument();
+        expect(await screen.findByText("New task")).toBeInTheDocument();
         expect(screen.queryByText("Persisted chore")).not.toBeInTheDocument();
         expect(entry.calls).toBe(0);
     });
@@ -316,7 +339,7 @@ describe("QuestsPage quest persistence and sorting", () => {
 
         await waitFor(() => expect(entry.calls).toBeGreaterThan(0));
         expect(screen.queryByText("Wash dishes")).not.toBeInTheDocument();
-        expect(screen.queryByText("Add Quest")).not.toBeInTheDocument();
+        expect(screen.queryByText("New task")).not.toBeInTheDocument();
 
         await resolvePending("/quests?includeInactive=true", [
             { questId: "q-arch", name: "Old chore", description: "", pointValue: 1, active: false },
@@ -337,7 +360,7 @@ describe("QuestsPage quest persistence and sorting", () => {
         expect(entry.resolve).toBeDefined();
     });
 
-    it("renders quests in ascending point order after the Add Quest card", async () => {
+    it("renders quests in ascending point order, followed by the New task row", async () => {
         api.overrides.set("/quests", [
             { questId: "q-high", name: "High", description: "", pointValue: 20, active: true },
             { questId: "q-mid-b", name: "Mid", description: "", pointValue: 7, active: true },
@@ -348,7 +371,7 @@ describe("QuestsPage quest persistence and sorting", () => {
         renderPage();
         await screen.findByText("High");
 
-        const order = ["Add Quest", "Low", "Alpha mid", "Mid", "High"].map((t) => screen.getByText(t));
+        const order = ["Low", "Alpha mid", "Mid", "High", "New task"].map((t) => screen.getByText(t));
         for (let i = 0; i < order.length - 1; i++) {
             expect(order[i].compareDocumentPosition(order[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         }

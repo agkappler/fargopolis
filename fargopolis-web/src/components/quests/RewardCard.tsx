@@ -2,10 +2,10 @@ import { getErrorMessage } from "@/helpers/Errors";
 import RequestManager from "@/helpers/RequestManager";
 import QuestReward from "@/models/QuestReward";
 import { useAuth } from "@clerk/react";
-import { Button, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { type FC, useState } from "react";
 import { ErrorMessage } from "../ui/ErrorMessage";
-import { ModelCard } from "../ui/ModelCard";
+import { QuestTileBox, QuestTileButton, TileEditMarker } from "./QuestTile";
 
 interface RewardCardProps {
     reward: QuestReward;
@@ -13,14 +13,18 @@ interface RewardCardProps {
     /** Called after a successful redemption (lets the page re-fetch balance/history). */
     onRedeem: () => void;
     onEdit?: () => void;
+    /** In edit mode the whole card opens the edit form and Claim is hidden. */
+    isEditing?: boolean;
 }
 
-export const RewardCard: FC<RewardCardProps> = ({ reward, balance, onRedeem, onEdit }) => {
+/** One reward on the Stack tab: Claim when affordable, otherwise progress toward its cost. */
+export const RewardCard: FC<RewardCardProps> = ({ reward, balance, onRedeem, onEdit, isEditing = false }) => {
     const { getToken } = useAuth();
     const [isRedeeming, setIsRedeeming] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string>();
     const canAfford = balance >= reward.pointCost;
     const canRedeem = canAfford && reward.active;
+    const percent = reward.pointCost > 0 ? Math.min(100, Math.max(0, Math.round((balance / reward.pointCost) * 100))) : 100;
 
     const handleRedeem = async () => {
         setErrorMessage(undefined);
@@ -35,44 +39,56 @@ export const RewardCard: FC<RewardCardProps> = ({ reward, balance, onRedeem, onE
         }
     };
 
+    // In edit mode the whole tile is the edit button; otherwise it's a container holding Claim.
+    const Tile = isEditing ? QuestTileButton : QuestTileBox;
+
     return (
-        <ModelCard gap={{ base: "1", md: "1.5" }} p={{ base: "2", md: "3" }} opacity={reward.active ? 1 : 0.6}>
-            <Text
-                as="h3"
-                m="0"
-                textStyle="display-title"
-                fontSize={{ base: "xs", md: "sm" }}
-                color="fg"
-                style={{ fontVariationSettings: '"opsz" 18, "SOFT" 50' }}
-            >
-                {reward.name}
-            </Text>
-            <Text textStyle="label" color="fg.muted">
-                {reward.pointCost} pts
-            </Text>
-            {!reward.active && (
-                <Text textStyle="label" color="fg.muted">
+        <Tile
+            {...(isEditing ? { type: "button", onClick: onEdit, "aria-label": `Edit ${reward.name}` } : {})}
+            kind="reward"
+            editing={isEditing}
+            tappable={isEditing}
+            dimmed={!reward.active}
+        >
+            <Flex justify="space-between" align="baseline" gap="3" pr={isEditing ? "5" : "0"}>
+                <Text as="span" fontSize="xs" color="fg">
+                    {reward.name}
+                </Text>
+                <Text as="span" fontFamily="mono" fontSize="12px" color="fg.muted" flexShrink="0">
+                    {reward.pointCost} stones
+                </Text>
+            </Flex>
+
+            {!reward.active ? (
+                <Text textStyle="label" fontSize="10px" color="fg.muted" mt="1.5" mb="0">
                     Archived
                 </Text>
+            ) : canRedeem && !isEditing ? (
+                <Button
+                    variant="primary"
+                    w="full"
+                    mt="2"
+                    py="1.5"
+                    fontSize="13px"
+                    justifyContent="center"
+                    loading={isRedeeming}
+                    onClick={handleRedeem}
+                >
+                    Claim
+                </Button>
+            ) : (
+                <Flex align="center" gap="2" mt="2.5">
+                    <Box flex="1" h="4px" bg="stone.100" borderRadius="full" overflow="hidden">
+                        <Box h="full" w={`${percent}%`} bg="pine.500" borderRadius="full" />
+                    </Box>
+                    <Text as="span" fontSize="12px" color="fg.muted" flexShrink="0">
+                        {canAfford ? "Ready" : `${reward.pointCost - balance} to go`}
+                    </Text>
+                </Flex>
             )}
-            <Button
-                variant="primary"
-                w="full"
-                px={{ base: "2", md: "4" }}
-                py={{ base: "1", md: "2" }}
-                fontSize={{ base: "xs", md: "sm" }}
-                disabled={!canRedeem}
-                loading={isRedeeming}
-                onClick={handleRedeem}
-            >
-                Redeem
-            </Button>
+
+            {isEditing && <TileEditMarker />}
             <ErrorMessage errorMessage={errorMessage} />
-            {onEdit && (
-                <Text fontSize={{ base: "2xs", md: "xs" }} color="fg.muted" textDecoration="underline" onClick={onEdit}>
-                    Edit
-                </Text>
-            )}
-        </ModelCard>
+        </Tile>
     );
 };
