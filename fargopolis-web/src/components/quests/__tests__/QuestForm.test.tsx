@@ -40,7 +40,7 @@ describe("QuestForm", () => {
         const updateQuests = vi.fn();
         renderWithProviders(<QuestForm isOpen onClose={vi.fn()} updateQuests={updateQuests} />);
 
-        // Name, Point Value, Description render (in that DOM order) as the only `textbox`-role
+        // Name, Stones, Description render (in that DOM order) as the only `textbox`-role
         // fields in create mode (the Active switch only appears when editing).
         const [nameField, pointValueField] = screen.getAllByRole("textbox");
         await user.type(nameField, "Wash dishes");

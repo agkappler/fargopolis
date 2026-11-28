@@ -45,7 +45,7 @@ export const RewardForm: FC<RewardFormProps> = ({ isOpen, onClose, reward, updat
     };
 
     return (
-        <SimpleDialog title={isEdit ? "Update Reward" : "Add Reward"} isOpen={isOpen} onClose={closeForm}>
+        <SimpleDialog title={isEdit ? "Edit reward" : "New reward"} isOpen={isOpen} onClose={closeForm}>
             <BasicForm onSubmit={onSubmit} errorMessage={errorMessage} defaultValues={reward} isClerkForm>
                 <Grid templateColumns="repeat(12, 1fr)" gap={4} mb={2}>
                     <GridItem colSpan={{ base: 12, sm: 6 }}>
@@ -53,9 +53,9 @@ export const RewardForm: FC<RewardFormProps> = ({ isOpen, onClose, reward, updat
                     </GridItem>
                     <GridItem colSpan={{ base: 12, sm: 6 }}>
                         <NumberInput
-                            label="Point Cost"
+                            label="Stone cost"
                             fieldName="pointCost"
-                            requiredMessage="Point cost is required"
+                            requiredMessage="Stone cost is required"
                             min={1}
                         />
                     </GridItem>

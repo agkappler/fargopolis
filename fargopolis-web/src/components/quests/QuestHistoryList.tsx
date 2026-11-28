@@ -6,12 +6,20 @@ interface QuestHistoryListProps {
     history: QuestLedgerEntry[];
 }
 
-const describeEntry = (entry: QuestLedgerEntry): string => {
+const entryName = (entry: QuestLedgerEntry): string => {
     if (entry.type === "COMPLETION") {
-        return entry.questName ? `Completed ${entry.questName}` : "Completed a quest";
+        return entry.questName ?? "A task";
     }
-    return entry.rewardName ? `Redeemed ${entry.rewardName}` : "Redeemed a reward";
+    return entry.rewardName ?? "A reward";
 };
+
+const formatWhen = (occurredAt: string): string =>
+    new Date(occurredAt).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+    });
 
 export const QuestHistoryList: FC<QuestHistoryListProps> = ({ history }) => {
     // Most-recent-first for display; the API returns the chronological (oldest-first) order
@@ -28,33 +36,33 @@ export const QuestHistoryList: FC<QuestHistoryListProps> = ({ history }) => {
 
     return (
         <Box>
-            {reversed.map((entry) => (
-                <Flex
-                    key={entry.ledgerId}
-                    justify="space-between"
-                    align="center"
-                    borderBottom="1px solid"
-                    borderBottomColor="border"
-                    py="2"
-                >
-                    <Box>
-                        <Text fontSize="sm" color="fg">
-                            {describeEntry(entry)}
-                        </Text>
-                        <Text fontSize="xs" color="fg.muted">
-                            {new Date(entry.occurredAt).toLocaleString()}
-                        </Text>
-                    </Box>
-                    <Text
-                        fontSize="sm"
-                        fontWeight="600"
-                        color={entry.pointsDelta >= 0 ? "pine.500" : "ember.500"}
+            {reversed.map((entry) => {
+                const gained = entry.pointsDelta >= 0;
+                return (
+                    <Flex
+                        key={entry.ledgerId}
+                        justify="space-between"
+                        align="center"
+                        gap="3"
+                        borderBottom="1px solid"
+                        borderBottomColor="border"
+                        py="2"
                     >
-                        {entry.pointsDelta >= 0 ? "+" : ""}
-                        {entry.pointsDelta}
-                    </Text>
-                </Flex>
-            ))}
+                        <Box minW="0">
+                            <Text fontSize="xs" color="fg" m="0">
+                                {entryName(entry)}
+                            </Text>
+                            <Text fontSize="12px" color="fg.muted" m="0">
+                                {entry.type === "COMPLETION" ? "Gathered" : "Spent"} · {formatWhen(entry.occurredAt)}
+                            </Text>
+                        </Box>
+                        <Text as="span" fontFamily="mono" fontSize="13px" color={gained ? "pine.700" : "ember.700"} flexShrink="0">
+                            {gained ? "+" : "−"}
+                            {Math.abs(entry.pointsDelta)}
+                        </Text>
+                    </Flex>
+                );
+            })}
         </Box>
     );
 };
