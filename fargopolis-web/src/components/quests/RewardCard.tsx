@@ -3,9 +3,9 @@ import RequestManager from "@/helpers/RequestManager";
 import QuestReward from "@/models/QuestReward";
 import { useAuth } from "@clerk/react";
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
-import { Pencil } from "lucide-react";
 import { type FC, useState } from "react";
 import { ErrorMessage } from "../ui/ErrorMessage";
+import { QuestTileBox, QuestTileButton, TileEditMarker } from "./QuestTile";
 
 interface RewardCardProps {
     reward: QuestReward;
@@ -39,26 +39,16 @@ export const RewardCard: FC<RewardCardProps> = ({ reward, balance, onRedeem, onE
         }
     };
 
+    // In edit mode the whole tile is the edit button; otherwise it's a container holding Claim.
+    const Tile = isEditing ? QuestTileButton : QuestTileBox;
+
     return (
-        <Box
-            as={isEditing ? "button" : "div"}
+        <Tile
             {...(isEditing ? { type: "button", onClick: onEdit, "aria-label": `Edit ${reward.name}` } : {})}
-            position="relative"
-            display="block"
-            w="full"
-            textAlign="start"
-            px="3"
-            py="2.5"
-            bg="bg.raised"
-            border="1px solid"
-            borderStyle={isEditing ? "dashed" : "solid"}
-            borderColor={isEditing ? "border.strong" : "border"}
-            borderTop="2px solid"
-            borderTopColor="pine.500"
-            borderRadius="md"
-            opacity={reward.active ? 1 : 0.6}
-            cursor={isEditing ? "pointer" : "default"}
-            _focusVisible={{ outline: "2px solid", outlineColor: "pine.500", outlineOffset: "2px" }}
+            kind="reward"
+            editing={isEditing}
+            tappable={isEditing}
+            dimmed={!reward.active}
         >
             <Flex justify="space-between" align="baseline" gap="3" pr={isEditing ? "5" : "0"}>
                 <Text as="span" fontSize="xs" color="fg">
@@ -97,12 +87,8 @@ export const RewardCard: FC<RewardCardProps> = ({ reward, balance, onRedeem, onE
                 </Flex>
             )}
 
-            {isEditing && (
-                <Box position="absolute" top="2.5" right="2.5" color="fg.muted" aria-hidden="true">
-                    <Pencil size={14} />
-                </Box>
-            )}
+            {isEditing && <TileEditMarker />}
             <ErrorMessage errorMessage={errorMessage} />
-        </Box>
+        </Tile>
     );
 };
